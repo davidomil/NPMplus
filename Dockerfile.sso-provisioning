@@ -1,0 +1,7 @@
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+COPY backend/internal/oidc-accounts.js backend/internal/token.js /app/internal/
+COPY backend/routes/oidc.js /app/routes/oidc.js
+COPY backend/migrations/20261130000001_oidc_identities.js /app/migrations/
+COPY backend/scripts/link-oidc-account.js /app/scripts/link-oidc-account.js

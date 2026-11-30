@@ -4,6 +4,9 @@ import { parseDatePeriod } from "../lib/helpers.js";
 import authModel from "../models/auth.js";
 import TokenModel from "../models/token.js";
 import userModel from "../models/user.js";
+import userPermissionModel from "../models/user_permission.js";
+import database from "../db.js";
+import { OidcAccounts } from "./oidc-accounts.js";
 import twoFactor from "./2fa.js";
 
 const ERROR_MESSAGE_INVALID_AUTH = "Invalid email or password";
@@ -97,7 +100,7 @@ export default {
 
 	/**
 	 * @param   {Object} data
-	 * @param   {String} data.identity
+	 * @param   {Object} data.claims
 	 * @returns {Promise}
 	 */
 	getTokenFromOAuthClaim: async (data) => {
@@ -106,16 +109,9 @@ export default {
 		data.scope = "user";
 		data.expiry = "1d";
 
-		const user = await userModel
-			.query()
-			.where("email", data.identity.toLowerCase().trim())
-			.andWhere("is_deleted", 0)
-			.andWhere("is_disabled", 0)
-			.first();
-
-		if (!user) {
-			throw new errs.AuthError(ERROR_MESSAGE_INVALID_AUTH);
-		}
+		const accounts = new OidcAccounts({ database: database(), users: userModel, permissions: userPermissionModel,
+			issuer: process.env.OIDC_ISSUER_URL, group: process.env.OIDC_AUTO_PROVISION_GROUP });
+		const user = await accounts.resolve(data.claims);
 
 		// Create a dayjs of the expiry expression
 		const expiry = parseDatePeriod(data.expiry);

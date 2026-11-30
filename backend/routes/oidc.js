@@ -45,7 +45,7 @@ router
 			const code_verifier = client.randomPKCECodeVerifier();
 			const parameters = {
 				redirect_uri: `https://${process.env.OIDC_REDIRECT_DOMAIN}/api/oidc/callback`,
-				scope: "openid email",
+				scope: "openid email groups",
 				state: client.randomState(),
 				nonce: client.randomNonce(),
 				code_challenge_method: "S256",
@@ -114,6 +114,7 @@ router
 				process.env.OIDC_CLIENT_SECRET,
 			);
 
+			client.enableNonRepudiationChecks(config);
 			const tokens = await client.authorizationCodeGrant(
 				config,
 				new URL(`${req.protocol}://${req.host}${req.originalUrl}`),
@@ -133,15 +134,13 @@ router
 				claims = { ...idTokenClaims, ...userinfo };
 			}
 
-			if (!claims.email) throw new errs.AuthError("The Identity Provider didn't send the 'email' claim");
-
 			if (claims.email_verified === false && process.env.OIDC_REQUIRE_VERIFIED_EMAIL === "true") {
 				throw new errs.AuthError("The email address has not been verified.");
 			}
 
-			logger.info(`Successful authentication for email: ${claims.email.toLowerCase().trim()}`);
-
-			const data = await internalToken.getTokenFromOAuthClaim({ identity: claims.email.toLowerCase().trim() });
+			const data = await internalToken.getTokenFromOAuthClaim({ claims: {
+				iss: idTokenClaims.iss, sub: idTokenClaims.sub, groups: idTokenClaims.groups, email: claims.email,
+			} });
 
 			res.cookie("__Host-Http-token", data.token, {
 				signed: true,
